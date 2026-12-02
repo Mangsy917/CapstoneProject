@@ -21,7 +21,7 @@ MonoBehaviour:
   _hitAdvantage: 0
   _hitBackDistance: 0.3
   _hitBackFrames: 8
-  _hitStopFrames: 6
+  _hitStopFrames: 9
   _hitMotion: 0
   _blockAdvantage: -7
   _guardBackDistance: 0.4
