@@ -46,6 +46,16 @@ namespace Game.Common
             SetLevel(startData.Level, startData.Experience);
         }
 
+        /// <summary>새로운 게임: 이전 값과 상관없이 처음 값으로 되돌림</summary>
+        public static void StartNewGame(PlayerStartData startData)
+        {
+            _isPrepared = false;
+            PP_Level = 1;
+            PP_Experience = 0;
+            PP_Credit = 0;
+            Prepare(startData);
+        }
+
         public static void SetLevel(int level, int experience)
         {
             PP_Level = Mathf.Max(1, level);

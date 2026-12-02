@@ -117,6 +117,13 @@ namespace Game.Character
             _framesSinceDamage = 0;
         }
 
+        /// <summary>최대 체력을 바꾸고 가득 찬 상태로 시작함 (의뢰의 적처럼 등급마다 최대 체력이 다를 때)</summary>
+        public void SetMaxHealth(int maxHealth, HealthMode mode)
+        {
+            _maxHealth = Mathf.Max(1, maxHealth);
+            ApplySetting(mode, 100f);
+        }
+
         /// <summary>attacker: 데미지를 준 공격 (피격 경직이 없는 캐릭터는 그 공격이 끝날 때 데미지가 확정됨)</summary>
         public void TakeDamage(int damage, CharacterAttack attacker = null)
         {

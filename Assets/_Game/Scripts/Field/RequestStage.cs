@@ -11,13 +11,14 @@ namespace Game.Field
     // 의뢰 씬의 진행 (GameManager에 붙여서 사용, 맵은 연습장 맵을 그대로 씀)
     // - 거점에서 고른 의뢰(RequestSession)로 스테이지 순서를 만듦 (RequestStagePlan)
     // - 스테이지: 적이 한 명씩 차례로 나오고, 모두 쓰러뜨리면 클리어
-    //   적은 AI 없이 연습장 더미(Enemy 프리팹)를 등급별 색·체력으로만 구분함
+    //   적은 AI 없는 더미(흰 사각형 P_EnemyDummy)이고, 등급별 색과 최대 체력으로만 구분함
     // - 스테이지 사이: 정비구역. 같은 맵에서 비전투 상태(냉각수 회복 ×3)가 되고, 오른쪽 창에 진행 정보를 보여 줌
     //   L 버튼이나 '다음 스테이지로' 버튼을 누르면 다음 스테이지로
     // - 마지막 스테이지를 클리어하면 '의뢰 성공', 플레이어 체력이 0이 되면 '의뢰 실패' 글을 띄운 뒤 거점으로 돌아감
     //   (결과 화면·보상·내면과의 대결은 아직 없음)
     // - 체력은 스테이지 사이에도 그대로 이어짐
     // - ESC 일시정지 창의 '탈출'(GiveUp): 지금 스테이지에서 의뢰 실패로 처리하고 거점으로 돌아감
+    // - 새로운 게임을 시작한 직후(GameSession.IsTutorialPending)에는 의뢰 대신 튜토리얼 전투(TutorialStage)를 진행함
     public class RequestStage : MonoBehaviour
     {
         // 등급별 더미의 모습
@@ -26,19 +27,19 @@ namespace Game.Field
         {
             [Tooltip("의뢰에 적 이름이 없을 때 보일 이름")]
             [SerializeField] private string _rankName;
-            [Tooltip("더미 그림에 곱할 색")]
+            [Tooltip("흰 사각형 더미에 곱할 색")]
             [SerializeField] private Color _tintColor = Color.white;
-            [Tooltip("최대 체력의 몇 %로 시작할지 (임시 값)")]
-            [Range(1f, 100f)]
-            [SerializeField] private float _healthPercent = 100f;
+            [Tooltip("최대 체력 (기획서: 기본 몹 7,000 / 중간보스 10,000 / 최종보스 13,000)")]
+            [Min(1)]
+            [SerializeField] private int RS_maxHealth = 7000;
 
             public string RankName => _rankName;
             public Color TintColor => _tintColor;
-            public float HealthPercent => _healthPercent;
+            public int RS_MaxHealth => RS_maxHealth;
         }
 
         [Header("적")]
-        [Tooltip("적으로 쓸 더미 프리팹")]
+        [Tooltip("적으로 쓸 더미 프리팹 (흰 사각형)")]
         [SerializeField] private GameObject RS_enemyPrefab;
         [Tooltip("기본 몹, 중간보스, 최종보스 순서")]
         [SerializeField] private RankLook[] _rankLooks;
@@ -72,6 +73,10 @@ namespace Game.Field
         [Tooltip("거점을 거치지 않고 이 씬을 바로 플레이했을 때의 스테이지 수")]
         [Min(1)]
         [SerializeField] private int _testStageCount = 3;
+
+        [Header("튜토리얼")]
+        [Tooltip("새로운 게임 직후에 진행할 튜토리얼 전투 (같은 오브젝트에 붙여 둠)")]
+        [SerializeField] private TutorialStage _tutorialStage;
 
         // 비워두면 씬에서 찾음
         [SerializeField] private InputReader RS_inputReader;
@@ -108,6 +113,14 @@ namespace Game.Field
                 Destroy(enemy);
             }
 
+            if (GameSession.IsTutorialPending && _tutorialStage != null)
+            {
+                if (_stageText != null) _stageText.text = "튜토리얼";
+                if (_enemyText != null) _enemyText.text = "";
+                _tutorialStage.Begin(this, _playerHealth, _playerGauge);
+                return;
+            }
+
             int stageCount = RequestSession.HasRequest ? RequestSession.StageCount : _testStageCount;
             _stageTypes = RequestStagePlan.BuildStages(RequestSession.HasRequest && RequestSession.IsMainRequest, stageCount);
 
@@ -124,6 +137,13 @@ namespace Game.Field
         public void GiveUp()
         {
             if (_isFinished) return;
+
+            if (_tutorialStage != null && _tutorialStage.TS_IsRunning)
+            {
+                _isFinished = true;
+                _tutorialStage.Skip();
+                return;
+            }
 
             StopAllCoroutines();
             StartCoroutine(FinishRoutine(isSucceeded: false, stageNumber: _currentStageNumber));
@@ -157,9 +177,9 @@ namespace Game.Field
                     GameObject enemy = SpawnEnemy(rank);
                     CharacterHealth enemyHealth = enemy != null ? enemy.GetComponent<CharacterHealth>() : null;
 
-                    // 더미의 Start가 끝난 뒤 등급별 체력으로 바꿈
+                    // 더미의 Start(연습장 설정 적용)가 끝난 뒤 등급별 최대 체력으로 바꿈
                     yield return null;
-                    if (enemyHealth != null) enemyHealth.ApplySetting(CharacterHealth.HealthMode.Normal, GetLook(rank).HealthPercent);
+                    if (enemyHealth != null) enemyHealth.SetMaxHealth(GetMaxHealth(rank), CharacterHealth.HealthMode.Normal);
 
                     while (enemyHealth != null && enemyHealth.CurrentHealth > 0)
                     {
@@ -233,7 +253,8 @@ namespace Game.Field
             LoadingScene.LoadScene(RS_hubSceneName);
         }
 
-        private GameObject SpawnEnemy(EnemyRank rank)
+        /// <summary>등급에 맞는 색의 더미를 플레이어 옆에 만듦 (체력은 다음 프레임에 SetMaxHealth로 정함)</summary>
+        public GameObject SpawnEnemy(EnemyRank rank)
         {
             if (RS_enemyPrefab == null)
             {
@@ -256,6 +277,11 @@ namespace Game.Field
 
             CharStageBoundary.SyncAfterTeleport();
             return enemy;
+        }
+
+        public int GetMaxHealth(EnemyRank rank)
+        {
+            return GetLook(rank).RS_MaxHealth;
         }
 
         private bool IsPlayerDown()

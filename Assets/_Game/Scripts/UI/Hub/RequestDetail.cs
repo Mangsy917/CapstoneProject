@@ -10,7 +10,7 @@ namespace Game.UI.Hub
     // - 열기: 카메라가 보드로 다가가듯 보드 전체가 커지며, 고른 폴라로이드가 왼쪽 2/3의 가운데에 옴
     //   오른쪽 1/3에는 정보창(구역 이름, 세력, 길이, 의뢰 내용)이 화면 밖에서 밀려 들어옴
     // - 닫기 (취소 키, 마우스 우클릭): 보드가 원래 크기로 돌아가고 정보창이 나감
-    // - 선택 키 / 출발 버튼: 그 의뢰로 의뢰 씬에 들어감 (RequestBoard.StartRequest)
+    // - 선택 키 / 출발 버튼: 출발 준비 화면(DeparturePrep)을 엶. 거기서 출발하면 의뢰 씬에 들어감
     // - ESC / Start: 시스템 설정을 엶
     // 열려 있는 동안 보드(HubMenu)는 입력을 받지 않음
     public class RequestDetail : MonoBehaviour
@@ -31,6 +31,8 @@ namespace Game.UI.Hub
         [SerializeField] private UIControl RD_uiControl;
         [SerializeField] private HubMenu _hubMenu;
         [SerializeField] private RequestBoard _requestBoard;
+        [Tooltip("출발을 누르면 열리는 출발 준비 화면 (비워 두면 바로 의뢰 씬으로)")]
+        [SerializeField] private DeparturePrep _departurePrep;
 
         [Header("왼쪽: 보드")]
         [Tooltip("보드 전체 (판, 실, 사진이 모두 들어 있는 영역)")]
@@ -104,8 +106,8 @@ namespace Game.UI.Hub
             bool isSelectPressed = select && !RD_lastSelect;
             RD_lastSelect = select;
 
-            // 커지거나 돌아가는 중, 팝업·옵션 창이 위에 열려 있을 때는 입력을 받지 않음
-            if (_moveRoutine != null || SettingPopup.IsAnyOpen) return;
+            // 커지거나 돌아가는 중, 팝업·옵션 창·출발 준비 화면이 위에 열려 있을 때는 입력을 받지 않음
+            if (_moveRoutine != null || SettingPopup.IsAnyOpen || DeparturePrep.DP_IsOpen) return;
 
             if (RD_uiControl.uiClose)
             {
@@ -152,8 +154,10 @@ namespace Game.UI.Hub
 
         private void Depart()
         {
-            if (_moveRoutine != null || SettingPopup.IsAnyOpen) return;
-            _requestBoard.StartRequest(_shownNote);
+            if (_moveRoutine != null || SettingPopup.IsAnyOpen || DeparturePrep.DP_IsOpen) return;
+
+            if (_departurePrep != null) _departurePrep.Open(_shownNote);
+            else _requestBoard.StartRequest(_shownNote);
         }
 
         // 보드 전체가 보이는 상태 <-> 고른 폴라로이드로 다가간 상태

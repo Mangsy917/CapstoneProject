@@ -170,6 +170,12 @@ namespace Game.Character
             if (_overclockMode != RecoveryMode.AlwaysMax) AddOverclock(-_gaugeData.OverdriveCost);
         }
 
+        /// <summary>오버클럭을 최대치까지 채움 (튜토리얼에서 OD 기술을 바로 써 보게 할 때)</summary>
+        public void FillOverclock()
+        {
+            Overclock = MaxOverclock;
+        }
+
         /// <summary>브레이크에 냉각수를 소모함. 조금이라도 있으면 쓸 수 있고, 과부하 중에는 쓸 수 없음</summary>
         public bool TryPayBreak()
         {
