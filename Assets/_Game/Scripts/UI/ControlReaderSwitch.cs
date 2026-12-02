@@ -33,13 +33,7 @@ public class ControlReaderSwitch : MonoBehaviour
         bool close = UIC.uiClose && !Game.UI.Setting.KeyBindingWindow.IsOpen && !Game.UI.Setting.OptionWindow.OW_IsOpen;
         if (UIC.gameObject.activeSelf && (close || cancel))
         {
-            UIC.uiClose = false;
-            UIC.uiCancelDown = false;
-            settingUI.SetActive(false);
-            charC.gameObject.SetActive(true);
-            UIC.gameObject.SetActive(false);
-            SetGamePaused(false);
-            SettingClosed?.Invoke();
+            CloseSettingUI();
         }
         else if (charC.gameObject.activeSelf && charC.uiOpen)
         {
@@ -49,6 +43,20 @@ public class ControlReaderSwitch : MonoBehaviour
             UIC.gameObject.SetActive(true);
             SetGamePaused(true);
         }
+    }
+
+    // 세팅 UI를 닫고 게임으로 돌아감 (ESC 외에 의뢰 일시정지 창의 '계속하기' 등 버튼에서도 부름)
+    public void CloseSettingUI()
+    {
+        if (!UIC.gameObject.activeSelf) return;
+
+        UIC.uiClose = false;
+        UIC.uiCancelDown = false;
+        settingUI.SetActive(false);
+        charC.gameObject.SetActive(true);
+        UIC.gameObject.SetActive(false);
+        SetGamePaused(false);
+        SettingClosed?.Invoke();
     }
 
     private void OnDestroy()

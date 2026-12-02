@@ -17,6 +17,7 @@ namespace Game.Field
     // - 마지막 스테이지를 클리어하면 '의뢰 성공', 플레이어 체력이 0이 되면 '의뢰 실패' 글을 띄운 뒤 거점으로 돌아감
     //   (결과 화면·보상·내면과의 대결은 아직 없음)
     // - 체력은 스테이지 사이에도 그대로 이어짐
+    // - ESC 일시정지 창의 '탈출'(GiveUp): 지금 스테이지에서 의뢰 실패로 처리하고 거점으로 돌아감
     public class RequestStage : MonoBehaviour
     {
         // 등급별 더미의 모습
@@ -80,6 +81,8 @@ namespace Game.Field
         private CharacterGauge _playerGauge;
         private bool _isNextRequested;
         private bool _isMaintenance;
+        private bool _isFinished;
+        private int _currentStageNumber = 1;
 
         void Awake()
         {
@@ -117,6 +120,15 @@ namespace Game.Field
             if (RS_inputReader.buttonLDown) RequestNextStage();
         }
 
+        // 일시정지 창 > 탈출 > 예: 지금 스테이지에서 의뢰 실패로 처리
+        public void GiveUp()
+        {
+            if (_isFinished) return;
+
+            StopAllCoroutines();
+            StartCoroutine(FinishRoutine(isSucceeded: false, stageNumber: _currentStageNumber));
+        }
+
         // 정비구역 > 다음 스테이지로
         public void RequestNextStage()
         {
@@ -132,6 +144,7 @@ namespace Game.Field
 
             for (int stageIndex = 0; stageIndex < _stageTypes.Count; stageIndex++)
             {
+                _currentStageNumber = stageIndex + 1;
                 SetPeaceful(false);
                 List<EnemyRank> enemyRanks = RequestStagePlan.BuildEnemies(_stageTypes[stageIndex]);
                 ShowStage(stageIndex);
@@ -203,6 +216,7 @@ namespace Game.Field
 
         private IEnumerator FinishRoutine(bool isSucceeded, int stageNumber)
         {
+            _isFinished = true;
             _isMaintenance = false;
             if (_maintenancePanel != null) _maintenancePanel.SetActive(false);
 
