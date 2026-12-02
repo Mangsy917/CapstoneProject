@@ -42,7 +42,11 @@ namespace Game.UI.Hub
             [Tooltip("이 세력의 스테이지 배경. 재탐색할 때마다 다른 배경으로 바뀜")]
             [SerializeField] private PlaceInfo[] _placeInfos;
 
+            [Tooltip("이 세력의 적 이름 (기본 몹, 중간보스, 최종보스 순서)")]
+            [SerializeField] private string[] RT_enemyNames;
+
             public string FactionName => _factionName;
+            public string[] RT_EnemyNames => RT_enemyNames;
             public int PlaceCount => _placeInfos != null ? _placeInfos.Length : 0;
 
             public PlaceInfo GetPlace(int placeIndex)
@@ -86,6 +90,8 @@ namespace Game.UI.Hub
         [SerializeField] private string _mainFaction = "미정";
         [SerializeField] private string _mainLength = "2스테이지 (일반 → 보스)";
         [SerializeField] private PlaceInfo _mainPlace;
+        [Tooltip("메인 의뢰의 적 이름 (기본 몹, 중간보스, 최종보스 순서)")]
+        [SerializeField] private string[] _mainEnemyNames;
 
         [Header("길이 비율")]
         [Tooltip("레벨 구간별 의뢰 길이 비율 (낮은 레벨부터)")]
@@ -96,6 +102,7 @@ namespace Game.UI.Hub
         public string MainFaction => _mainFaction;
         public string MainLength => _mainLength;
         public PlaceInfo MainPlace => _mainPlace;
+        public string[] MainEnemyNames => _mainEnemyNames;
 
         public FactionInfo GetFaction(int factionIndex)
         {

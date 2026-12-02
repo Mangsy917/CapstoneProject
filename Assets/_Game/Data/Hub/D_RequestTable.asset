@@ -22,6 +22,10 @@ MonoBehaviour:
     - _placeName: "\uBE44\uC559\uD0A4 \uC0AC\uBB34\uC2E4"
       _requestContent: 
       _photo: {fileID: 0}
+    RT_enemyNames:
+    - "\uC194\uB2E4\uD1A0"
+    - "\uCE74\uD3EC"
+    - "\uC5B8\uB354\uBCF4\uC2A4"
   - _factionName: "\uD558\uCE74\uC774\uAD6C\uBBF8"
     _placeInfos:
     - _placeName: "\uCCA0\uB9C8 \uC544\uC9C0\uD2B8"
@@ -30,6 +34,10 @@ MonoBehaviour:
     - _placeName: "\uBD89\uC740 \uD611\uACE1 \uD669\uBB34\uC9C0"
       _requestContent: 
       _photo: {fileID: 0}
+    RT_enemyNames:
+    - "\uB8E8\uD0A4"
+    - "\uD589\uB3D9\uB300\uC6D0"
+    - "\uD589\uB3D9\uB300\uC7A5"
   - _factionName: "\uB808\uC9C0\uC2A4\uD0D5\uC2A4"
     _placeInfos:
     - _placeName: "13\uBC88 \uC9C0\uD558 \uC218\uB85C"
@@ -38,6 +46,10 @@ MonoBehaviour:
     - _placeName: "\uC9C0\uD558\uCCA0\uC5ED\xB7\uD3D0\uAC00(\uBBF8\uC815)"
       _requestContent: 
       _photo: {fileID: 0}
+    RT_enemyNames:
+    - "\uCEE8\uD2B8\uB799\uD130"
+    - "\uC2A4\uCFFC\uB4DC\uB9AC\uB354"
+    - "\uCEE4\uB9E8\uB354"
   _mainTitle: "\uBA54\uC778 \uC758\uB8B0"
   _mainFaction: "\uBBF8\uC815"
   _mainLength: "2\uC2A4\uD14C\uC774\uC9C0 (\uC77C\uBC18 \u2192 \uBCF4\uC2A4)"
@@ -45,6 +57,10 @@ MonoBehaviour:
     _placeName: "\uBA54\uC778 \uC758\uB8B0 \uAD6C\uC5ED (\uBBF8\uC815)"
     _requestContent: 
     _photo: {fileID: 0}
+  _mainEnemyNames:
+  - "\uAE30\uBCF8 \uBAB9"
+  - "\uC911\uAC04\uBCF4\uC2A4"
+  - "\uCD5C\uC885\uBCF4\uC2A4"
   _lengthRatios:
   - _minLevel: 1
     _shortRatio: 1

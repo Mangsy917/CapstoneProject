@@ -1,0 +1,284 @@
+using System.Collections;
+using System.Collections.Generic;
+using Game.Character;
+using Game.Common;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Game.Field
+{
+    // 의뢰 씬의 진행 (GameManager에 붙여서 사용, 맵은 연습장 맵을 그대로 씀)
+    // - 거점에서 고른 의뢰(RequestSession)로 스테이지 순서를 만듦 (RequestStagePlan)
+    // - 스테이지: 적이 한 명씩 차례로 나오고, 모두 쓰러뜨리면 클리어
+    //   적은 AI 없이 연습장 더미(Enemy 프리팹)를 등급별 색·체력으로만 구분함
+    // - 스테이지 사이: 정비구역. 같은 맵에서 비전투 상태(냉각수 회복 ×3)가 되고, 오른쪽 창에 진행 정보를 보여 줌
+    //   L 버튼이나 '다음 스테이지로' 버튼을 누르면 다음 스테이지로
+    // - 마지막 스테이지를 클리어하면 '의뢰 성공', 플레이어 체력이 0이 되면 '의뢰 실패' 글을 띄운 뒤 거점으로 돌아감
+    //   (결과 화면·보상·내면과의 대결은 아직 없음)
+    // - 체력은 스테이지 사이에도 그대로 이어짐
+    public class RequestStage : MonoBehaviour
+    {
+        // 등급별 더미의 모습
+        [System.Serializable]
+        private class RankLook
+        {
+            [Tooltip("의뢰에 적 이름이 없을 때 보일 이름")]
+            [SerializeField] private string _rankName;
+            [Tooltip("더미 그림에 곱할 색")]
+            [SerializeField] private Color _tintColor = Color.white;
+            [Tooltip("최대 체력의 몇 %로 시작할지 (임시 값)")]
+            [Range(1f, 100f)]
+            [SerializeField] private float _healthPercent = 100f;
+
+            public string RankName => _rankName;
+            public Color TintColor => _tintColor;
+            public float HealthPercent => _healthPercent;
+        }
+
+        [Header("적")]
+        [Tooltip("적으로 쓸 더미 프리팹")]
+        [SerializeField] private GameObject RS_enemyPrefab;
+        [Tooltip("기본 몹, 중간보스, 최종보스 순서")]
+        [SerializeField] private RankLook[] _rankLooks;
+        [Tooltip("새 적이 나타날 때 플레이어와의 거리")]
+        [SerializeField] private float _spawnDistance = 3f;
+        [Tooltip("적이 나타날 수 있는 x 범위 (가운데에서 양쪽으로)")]
+        [SerializeField] private float _spawnHalfWidth = 4.5f;
+        [Tooltip("적을 쓰러뜨린 뒤 다음 적이 나올 때까지의 시간(초)")]
+        [SerializeField] private float _nextEnemyDelay = 1.2f;
+
+        [Header("태그")]
+        [SerializeField] private string RS_playerTag = "Player";
+        [SerializeField] private string RS_enemyTag = "Enemy";
+
+        [Header("화면")]
+        [Tooltip("위쪽 가운데: 구역 이름과 스테이지 진행")]
+        [SerializeField] private TMP_Text _stageText;
+        [Tooltip("위쪽 가운데 아래: 쓰러뜨린 적 수와 지금 상대")]
+        [SerializeField] private TMP_Text _enemyText;
+        [Tooltip("정비구역 창 (평소에는 꺼둠)")]
+        [SerializeField] private GameObject _maintenancePanel;
+        [SerializeField] private TMP_Text _maintenanceText;
+        [SerializeField] private Button _nextStageButton;
+        [Tooltip("가운데에 크게 띄울 결과 글 (평소에는 꺼둠)")]
+        [SerializeField] private TMP_Text _resultText;
+        [Tooltip("결과 글을 보여 주는 시간(초, 실제 시간)")]
+        [SerializeField] private float _resultTime = 2.5f;
+        [SerializeField] private string RS_hubSceneName = "Hub";
+
+        [Header("확인용")]
+        [Tooltip("거점을 거치지 않고 이 씬을 바로 플레이했을 때의 스테이지 수")]
+        [Min(1)]
+        [SerializeField] private int _testStageCount = 3;
+
+        // 비워두면 씬에서 찾음
+        [SerializeField] private InputReader RS_inputReader;
+
+        private List<StageType> _stageTypes;
+        private CharacterHealth _playerHealth;
+        private CharacterGauge _playerGauge;
+        private bool _isNextRequested;
+        private bool _isMaintenance;
+
+        void Awake()
+        {
+            if (RS_inputReader == null) RS_inputReader = FindAnyObjectByType<InputReader>(FindObjectsInactive.Include);
+            if (_nextStageButton != null) _nextStageButton.onClick.AddListener(RequestNextStage);
+            if (_maintenancePanel != null) _maintenancePanel.SetActive(false);
+            if (_resultText != null) _resultText.gameObject.SetActive(false);
+        }
+
+        void Start()
+        {
+            GameObject player = GameObject.FindGameObjectWithTag(RS_playerTag);
+            if (player != null)
+            {
+                _playerHealth = player.GetComponent<CharacterHealth>();
+                _playerGauge = player.GetComponent<CharacterGauge>();
+            }
+
+            // 연습장의 더미가 씬에 남아 있으면 지움 (적은 이 스크립트가 만듦)
+            foreach (GameObject enemy in GameObject.FindGameObjectsWithTag(RS_enemyTag))
+            {
+                enemy.tag = "Untagged";
+                Destroy(enemy);
+            }
+
+            int stageCount = RequestSession.HasRequest ? RequestSession.StageCount : _testStageCount;
+            _stageTypes = RequestStagePlan.BuildStages(RequestSession.HasRequest && RequestSession.IsMainRequest, stageCount);
+
+            StartCoroutine(RequestRoutine());
+        }
+
+        void Update()
+        {
+            if (!_isMaintenance || RS_inputReader == null || !RS_inputReader.isActiveAndEnabled) return;
+            if (RS_inputReader.buttonLDown) RequestNextStage();
+        }
+
+        // 정비구역 > 다음 스테이지로
+        public void RequestNextStage()
+        {
+            if (_isMaintenance) _isNextRequested = true;
+        }
+
+        private IEnumerator RequestRoutine()
+        {
+            // 캐릭터의 Start(연습장 설정 적용)가 끝난 뒤 의뢰용 체력 방식으로 바꿈
+            // (태그별로 기억되는 설정을 바꾸지 않도록 캐릭터에 바로 적용함)
+            yield return null;
+            if (_playerHealth != null) _playerHealth.ApplySetting(CharacterHealth.HealthMode.Normal, 100f);
+
+            for (int stageIndex = 0; stageIndex < _stageTypes.Count; stageIndex++)
+            {
+                SetPeaceful(false);
+                List<EnemyRank> enemyRanks = RequestStagePlan.BuildEnemies(_stageTypes[stageIndex]);
+                ShowStage(stageIndex);
+
+                for (int enemyIndex = 0; enemyIndex < enemyRanks.Count; enemyIndex++)
+                {
+                    EnemyRank rank = enemyRanks[enemyIndex];
+                    ShowEnemy(defeatedCount: enemyIndex, totalCount: enemyRanks.Count, current: rank);
+
+                    GameObject enemy = SpawnEnemy(rank);
+                    CharacterHealth enemyHealth = enemy != null ? enemy.GetComponent<CharacterHealth>() : null;
+
+                    // 더미의 Start가 끝난 뒤 등급별 체력으로 바꿈
+                    yield return null;
+                    if (enemyHealth != null) enemyHealth.ApplySetting(CharacterHealth.HealthMode.Normal, GetLook(rank).HealthPercent);
+
+                    while (enemyHealth != null && enemyHealth.CurrentHealth > 0)
+                    {
+                        if (IsPlayerDown())
+                        {
+                            yield return FinishRoutine(isSucceeded: false, stageNumber: stageIndex + 1);
+                            yield break;
+                        }
+                        yield return null;
+                    }
+
+                    ShowEnemy(defeatedCount: enemyIndex + 1, totalCount: enemyRanks.Count, current: null);
+                    yield return new WaitForSeconds(_nextEnemyDelay);
+                    if (enemy != null)
+                    {
+                        enemy.tag = "Untagged";
+                        Destroy(enemy);
+                    }
+                }
+
+                if (stageIndex == _stageTypes.Count - 1) break;
+
+                yield return MaintenanceRoutine(stageIndex);
+            }
+
+            yield return FinishRoutine(isSucceeded: true, stageNumber: _stageTypes.Count);
+        }
+
+        // 정비구역: 다음 스테이지로를 누를 때까지 비전투 상태
+        private IEnumerator MaintenanceRoutine(int clearedStageIndex)
+        {
+            SetPeaceful(true);
+            _isNextRequested = false;
+            _isMaintenance = true;
+
+            int clearedCount = clearedStageIndex + 1;
+            if (_maintenanceText != null)
+            {
+                _maintenanceText.text =
+                    $"정비구역\n\n" +
+                    $"현재 위치: {clearedCount} / {_stageTypes.Count} 스테이지 클리어\n" +
+                    $"남은 스테이지: {_stageTypes.Count - clearedCount}\n" +
+                    $"다음 스테이지: {RequestStagePlan.GetStageName(_stageTypes[clearedCount])}\n\n" +
+                    $"냉각수 빠르게 회복 중";
+            }
+            if (_maintenancePanel != null) _maintenancePanel.SetActive(true);
+            if (_enemyText != null) _enemyText.text = "비전투 상태";
+
+            while (!_isNextRequested) yield return null;
+
+            _isMaintenance = false;
+            if (_maintenancePanel != null) _maintenancePanel.SetActive(false);
+        }
+
+        private IEnumerator FinishRoutine(bool isSucceeded, int stageNumber)
+        {
+            _isMaintenance = false;
+            if (_maintenancePanel != null) _maintenancePanel.SetActive(false);
+
+            if (_resultText != null)
+            {
+                _resultText.text = isSucceeded ? "의뢰 성공" : $"의뢰 실패\n<size=50%>{stageNumber}번째 스테이지</size>";
+                _resultText.gameObject.SetActive(true);
+            }
+
+            RequestSession.Finish(isSucceeded, stageNumber);
+            yield return new WaitForSecondsRealtime(_resultTime);
+
+            Time.timeScale = 1f;
+            LoadingScene.LoadScene(RS_hubSceneName);
+        }
+
+        private GameObject SpawnEnemy(EnemyRank rank)
+        {
+            if (RS_enemyPrefab == null)
+            {
+                Debug.LogWarning("[RequestStage] 적 프리팹이 비어 있습니다.", this);
+                return null;
+            }
+
+            // 플레이어 기준으로 공간이 더 넓은 쪽에 나타남
+            float playerX = _playerHealth != null ? _playerHealth.transform.position.x : 0f;
+            float side = playerX <= 0f ? 1f : -1f;
+            Vector3 position = RS_enemyPrefab.transform.position;
+            position.x = Mathf.Clamp(playerX + side * _spawnDistance, -_spawnHalfWidth, _spawnHalfWidth);
+
+            GameObject enemy = Instantiate(RS_enemyPrefab, position, RS_enemyPrefab.transform.rotation);
+            enemy.tag = RS_enemyTag;
+
+            RankLook look = GetLook(rank);
+            enemy.name = $"{GetEnemyName(rank)} (더미)";
+            if (enemy.TryGetComponent(out SpriteRenderer spriteRenderer)) spriteRenderer.color = look.TintColor;
+
+            CharStageBoundary.SyncAfterTeleport();
+            return enemy;
+        }
+
+        private bool IsPlayerDown()
+        {
+            return _playerHealth != null && _playerHealth.CurrentHealth <= 0;
+        }
+
+        private void SetPeaceful(bool isPeaceful)
+        {
+            if (_playerGauge != null) _playerGauge.IsPeaceful = isPeaceful;
+        }
+
+        private void ShowStage(int stageIndex)
+        {
+            if (_stageText == null) return;
+
+            string place = RequestSession.HasRequest ? $"{RequestSession.RS_FactionName} · {RequestSession.RS_PlaceName}" : "의뢰 확인용";
+            _stageText.text = $"{place}\n스테이지 {stageIndex + 1} / {_stageTypes.Count} ({RequestStagePlan.GetStageName(_stageTypes[stageIndex])})";
+        }
+
+        private void ShowEnemy(int defeatedCount, int totalCount, EnemyRank? current)
+        {
+            if (_enemyText == null) return;
+
+            string currentText = current.HasValue ? $" · 상대: {GetEnemyName(current.Value)}" : "";
+            _enemyText.text = $"쓰러뜨린 적 {defeatedCount} / {totalCount}{currentText}";
+        }
+
+        private RankLook GetLook(EnemyRank rank)
+        {
+            int index = (int)rank;
+            return _rankLooks != null && index < _rankLooks.Length ? _rankLooks[index] : new RankLook();
+        }
+
+        private string GetEnemyName(EnemyRank rank)
+        {
+            return RequestSession.GetEnemyName((int)rank, GetLook(rank).RankName);
+        }
+    }
+}

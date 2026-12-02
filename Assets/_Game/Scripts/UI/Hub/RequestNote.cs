@@ -59,6 +59,11 @@ namespace Game.UI.Hub
         public string NotePlace { get; private set; } = "";
         public string NoteContent { get; private set; } = "";
 
+        // 출발할 때 의뢰 씬에 넘길 값
+        public bool IsMainNote { get; private set; }
+        public RequestLength NoteLengthType { get; private set; }
+        public int NotePlaceIndex => _placeIndex;
+
         public float FallTime => _fallTime;
 
         public RectTransform NoteRect
@@ -88,15 +93,31 @@ namespace Game.UI.Hub
                     : (_placeIndex + 1) % faction.PlaceCount;
             }
 
-            RequestLength requestLength = table.PickLength(level);
-            string length = $"{RequestTable.GetLengthName(requestLength)} ({RequestTable.GetStageCount(requestLength)}스테이지)";
-            ShowContent(faction.FactionName, faction.FactionName, length, faction.GetPlace(_placeIndex));
+            ShowNormal(faction, table.PickLength(level));
+        }
+
+        // 실패하고 돌아왔을 때: 출발했던 의뢰의 배경과 길이를 그대로 다시 보여 줌
+        public void Restore(RequestTable.FactionInfo faction, int placeIndex, RequestLength requestLength)
+        {
+            if (faction == null) return;
+
+            _placeIndex = Mathf.Clamp(placeIndex, 0, Mathf.Max(0, faction.PlaceCount - 1));
+            ShowNormal(faction, requestLength);
         }
 
         // 메인 의뢰: 재탐색해도 바뀌지 않음
         public void DrawMain(RequestTable table)
         {
+            IsMainNote = true;
             ShowContent(table.MainTitle, table.MainFaction, table.MainLength, table.MainPlace);
+        }
+
+        private void ShowNormal(RequestTable.FactionInfo faction, RequestLength requestLength)
+        {
+            IsMainNote = false;
+            NoteLengthType = requestLength;
+            string length = $"{RequestTable.GetLengthName(requestLength)} ({RequestTable.GetStageCount(requestLength)}스테이지)";
+            ShowContent(faction.FactionName, faction.FactionName, length, faction.GetPlace(_placeIndex));
         }
 
         public void SetPinned(bool isPinned)

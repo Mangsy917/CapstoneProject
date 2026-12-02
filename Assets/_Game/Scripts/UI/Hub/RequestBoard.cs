@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using Game.Common;
 using TMPro;
 using UnityEngine;
 
@@ -11,7 +12,8 @@ namespace Game.UI.Hub
     // - 의뢰 재탐색: 기존 사진이 떨어져 사라진 뒤, 같은 자리에 새 사진이 나타나며 흔들림
     //   크레딧을 내고 길이(레벨 비율)와 배경을 다시 뽑음. 비용은 재탐색할 때마다 2배
     // - 실패한 의뢰는 칼로 고정되어 재탐색해도 남음. 칼을 고르면 고정을 해제할지 묻고, 해제하면 일반 의뢰로 돌아감
-    // 아직 의뢰 플레이와 저장 기능이 없어서 씬을 나가면 처음 값으로 돌아감
+    // - 정보창의 출발: 고른 의뢰로 의뢰 씬에 들어감. 실패하고 돌아오면 그 의뢰가 같은 내용으로 칼에 고정됨
+    // 저장 기능이 없어서 씬을 나가면 처음 값으로 돌아감 (재탐색 비용도 의뢰를 다녀오면 처음 값)
     public class RequestBoard : MonoBehaviour
     {
         // 비워두면 씬에서 찾음
@@ -42,6 +44,9 @@ namespace Game.UI.Hub
         [Tooltip("고정 해제 확인 팝업. 예 버튼에 ConfirmUnpin을 연결")]
         [SerializeField] private SettingPopup _unpinPopup;
 
+        [Tooltip("출발하면 불러올 의뢰 씬 이름")]
+        [SerializeField] private string _requestSceneName = "Request";
+
         [Tooltip("확인용 임시 값: 처음부터 실패한 것으로 둘 의뢰 (0부터, -1이면 없음)")]
         [SerializeField] private int _startFailedIndex = -1;
 
@@ -65,6 +70,43 @@ namespace Game.UI.Hub
                 DrawNote(i);
                 _requestNotes[i].SetPinned(i == _startFailedIndex);
             }
+
+            PinFailedRequest();
+        }
+
+        // 의뢰에 실패하고 돌아왔으면 그 의뢰를 같은 내용으로 칼에 고정함 (메인 의뢰는 고정하지 않음)
+        private void PinFailedRequest()
+        {
+            if (!RequestSession.TakeResult() || RequestSession.IsSucceeded) return;
+
+            int noteIndex = RequestSession.NoteIndex;
+            if (noteIndex < 0 || noteIndex >= _requestNotes.Length) return;
+
+            _requestNotes[noteIndex].Restore(_requestTable.GetFaction(noteIndex), RequestSession.RS_PlaceIndex, (RequestLength)RequestSession.LengthIndex);
+            _requestNotes[noteIndex].SetPinned(true);
+        }
+
+        // 정보창의 출발 버튼: 고른 의뢰로 의뢰 씬에 들어감
+        public void StartRequest(RequestNote note)
+        {
+            if (note == null) return;
+
+            int noteIndex = System.Array.IndexOf(_requestNotes, note);
+            RequestTable.FactionInfo faction = _requestTable.GetFaction(noteIndex);
+            string[] enemyNames = note.IsMainNote ? _requestTable.MainEnemyNames : faction?.RT_EnemyNames;
+            int stageCount = note.IsMainNote ? 2 : RequestTable.GetStageCount(note.NoteLengthType);
+
+            RequestSession.Begin(
+                noteIndex: note.IsMainNote ? -1 : noteIndex,
+                isMainRequest: note.IsMainNote,
+                factionName: note.NoteFaction,
+                placeName: note.NotePlace,
+                placeIndex: note.NotePlaceIndex,
+                lengthIndex: (int)note.NoteLengthType,
+                stageCount: stageCount,
+                enemyNames: enemyNames);
+
+            LoadingScene.LoadScene(_requestSceneName);
         }
 
         void OnEnable()
