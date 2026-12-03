@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Game.Character;
 using Game.Common;
+using Game.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,8 +15,9 @@ namespace Game.Field
     //   적은 AI 없는 더미(흰 사각형 P_EnemyDummy)이고, 등급별 색과 최대 체력으로만 구분함
     // - 스테이지 사이: 정비구역. 같은 맵에서 비전투 상태(냉각수 회복 ×3)가 되고, 오른쪽 창에 진행 정보를 보여 줌
     //   L 버튼이나 '다음 스테이지로' 버튼을 누르면 다음 스테이지로
-    // - 마지막 스테이지를 클리어하면 '의뢰 성공', 플레이어 체력이 0이 되면 '의뢰 실패' 글을 띄운 뒤 거점으로 돌아감
-    //   (결과 화면·보상·내면과의 대결은 아직 없음)
+    // - 마지막 스테이지를 클리어하면 '의뢰 성공', 플레이어 목숨을 모두 잃으면 '의뢰 실패' 글을 띄운 뒤 거점으로 돌아감
+    //   체력이 0이 되면 목숨 하나를 잃고 그 자리에서 체력이 가득 참 (결과 화면·보상·내면과의 대결은 아직 없음)
+    // - 플레이어 목숨과 스테이지의 남은 적은 체력바 위 칸(LifeIcons)으로, 의뢰 진행은 ESC 일시정지 창에서 보여 줌
     // - 체력은 스테이지 사이에도 그대로 이어짐
     // - ESC 일시정지 창의 '탈출'(GiveUp): 지금 스테이지에서 의뢰 실패로 처리하고 거점으로 돌아감
     // - 새로운 게임을 시작한 직후(GameSession.IsTutorialPending)에는 의뢰 대신 튜토리얼 전투(TutorialStage)를 진행함
@@ -54,11 +56,18 @@ namespace Game.Field
         [SerializeField] private string RS_playerTag = "Player";
         [SerializeField] private string RS_enemyTag = "Enemy";
 
+        [Header("플레이어")]
+        [Tooltip("의뢰 시작 때의 목숨 수")]
+        [Min(1)]
+        [SerializeField] private int _playerLives = 2;
+
         [Header("화면")]
-        [Tooltip("위쪽 가운데: 구역 이름과 스테이지 진행")]
-        [SerializeField] private TMP_Text _stageText;
-        [Tooltip("위쪽 가운데 아래: 쓰러뜨린 적 수와 지금 상대")]
-        [SerializeField] private TMP_Text _enemyText;
+        [Tooltip("플레이어 체력바 위: 남은 목숨 (파란 네모)")]
+        [SerializeField] private LifeIcons _playerLifeIcons;
+        [Tooltip("적 체력바 위: 스테이지의 남은 적 (빨간 네모)")]
+        [SerializeField] private LifeIcons _enemyLifeIcons;
+        [Tooltip("ESC 일시정지 창: 구역 이름과 스테이지 진행")]
+        [SerializeField] private TMP_Text _progressText;
         [Tooltip("정비구역 창 (평소에는 꺼둠)")]
         [SerializeField] private GameObject _maintenancePanel;
         [SerializeField] private TMP_Text _maintenanceText;
@@ -88,6 +97,7 @@ namespace Game.Field
         private bool _isMaintenance;
         private bool _isFinished;
         private int _currentStageNumber = 1;
+        private int _remainingLives;
 
         void Awake()
         {
@@ -115,8 +125,9 @@ namespace Game.Field
 
             if (GameSession.IsTutorialPending && _tutorialStage != null)
             {
-                if (_stageText != null) _stageText.text = "튜토리얼";
-                if (_enemyText != null) _enemyText.text = "";
+                if (_progressText != null) _progressText.text = "튜토리얼";
+                if (_playerLifeIcons != null) _playerLifeIcons.gameObject.SetActive(false);
+                if (_enemyLifeIcons != null) _enemyLifeIcons.gameObject.SetActive(false);
                 _tutorialStage.Begin(this, _playerHealth, _playerGauge);
                 return;
             }
@@ -161,18 +172,20 @@ namespace Game.Field
             // (태그별로 기억되는 설정을 바꾸지 않도록 캐릭터에 바로 적용함)
             yield return null;
             if (_playerHealth != null) _playerHealth.ApplySetting(CharacterHealth.HealthMode.Normal, 100f);
+            _remainingLives = _playerLives;
+            ShowLives();
 
             for (int stageIndex = 0; stageIndex < _stageTypes.Count; stageIndex++)
             {
                 _currentStageNumber = stageIndex + 1;
                 SetPeaceful(false);
                 List<EnemyRank> enemyRanks = RequestStagePlan.BuildEnemies(_stageTypes[stageIndex]);
-                ShowStage(stageIndex);
+                ShowProgress(stageIndex, isCleared: false);
 
                 for (int enemyIndex = 0; enemyIndex < enemyRanks.Count; enemyIndex++)
                 {
                     EnemyRank rank = enemyRanks[enemyIndex];
-                    ShowEnemy(defeatedCount: enemyIndex, totalCount: enemyRanks.Count, current: rank);
+                    ShowEnemies(defeatedCount: enemyIndex, totalCount: enemyRanks.Count);
 
                     GameObject enemy = SpawnEnemy(rank);
                     CharacterHealth enemyHealth = enemy != null ? enemy.GetComponent<CharacterHealth>() : null;
@@ -185,13 +198,20 @@ namespace Game.Field
                     {
                         if (IsPlayerDown())
                         {
-                            yield return FinishRoutine(isSucceeded: false, stageNumber: stageIndex + 1);
-                            yield break;
+                            _remainingLives--;
+                            ShowLives();
+                            // 목숨을 모두 잃으면 내면과의 대결 (아직 없어서 의뢰 실패로 처리)
+                            if (_remainingLives <= 0)
+                            {
+                                yield return FinishRoutine(isSucceeded: false, stageNumber: stageIndex + 1);
+                                yield break;
+                            }
+                            _playerHealth.ResetHealth();
                         }
                         yield return null;
                     }
 
-                    ShowEnemy(defeatedCount: enemyIndex + 1, totalCount: enemyRanks.Count, current: null);
+                    ShowEnemies(defeatedCount: enemyIndex + 1, totalCount: enemyRanks.Count);
                     yield return new WaitForSeconds(_nextEnemyDelay);
                     if (enemy != null)
                     {
@@ -215,18 +235,9 @@ namespace Game.Field
             _isNextRequested = false;
             _isMaintenance = true;
 
-            int clearedCount = clearedStageIndex + 1;
-            if (_maintenanceText != null)
-            {
-                _maintenanceText.text =
-                    $"정비구역\n\n" +
-                    $"현재 위치: {clearedCount} / {_stageTypes.Count} 스테이지 클리어\n" +
-                    $"남은 스테이지: {_stageTypes.Count - clearedCount}\n" +
-                    $"다음 스테이지: {RequestStagePlan.GetStageName(_stageTypes[clearedCount])}\n\n" +
-                    $"냉각수 빠르게 회복 중";
-            }
+            ShowProgress(clearedStageIndex, isCleared: true);
+            if (_maintenanceText != null) _maintenanceText.text = "정비구역\n\n냉각수 빠르게 회복 중";
             if (_maintenancePanel != null) _maintenancePanel.SetActive(true);
-            if (_enemyText != null) _enemyText.text = "비전투 상태";
 
             while (!_isNextRequested) yield return null;
 
@@ -294,20 +305,28 @@ namespace Game.Field
             if (_playerGauge != null) _playerGauge.IsPeaceful = isPeaceful;
         }
 
-        private void ShowStage(int stageIndex)
+        // ESC 일시정지 창에 보일 의뢰 진행
+        private void ShowProgress(int stageIndex, bool isCleared)
         {
-            if (_stageText == null) return;
+            if (_progressText == null) return;
 
             string place = RequestSession.HasRequest ? $"{RequestSession.RS_FactionName} · {RequestSession.RS_PlaceName}" : "의뢰 확인용";
-            _stageText.text = $"{place}\n스테이지 {stageIndex + 1} / {_stageTypes.Count} ({RequestStagePlan.GetStageName(_stageTypes[stageIndex])})";
+            string stageName = RequestStagePlan.GetStageName(_stageTypes[stageIndex]);
+            string state = isCleared ? $"스테이지 {stageIndex + 1} / {_stageTypes.Count} 클리어 (정비구역)" : $"스테이지 {stageIndex + 1} / {_stageTypes.Count} ({stageName}) 진행 중";
+            int remainingCount = _stageTypes.Count - stageIndex - (isCleared ? 1 : 0);
+            int nextIndex = stageIndex + 1;
+            string nextName = nextIndex < _stageTypes.Count ? RequestStagePlan.GetStageName(_stageTypes[nextIndex]) : "없음 (마지막 스테이지)";
+            _progressText.text = $"{place}\n\n{state}\n남은 스테이지: {remainingCount}\n다음 스테이지: {nextName}";
         }
 
-        private void ShowEnemy(int defeatedCount, int totalCount, EnemyRank? current)
+        private void ShowEnemies(int defeatedCount, int totalCount)
         {
-            if (_enemyText == null) return;
+            if (_enemyLifeIcons != null) _enemyLifeIcons.SetCount(total: totalCount, remaining: totalCount - defeatedCount);
+        }
 
-            string currentText = current.HasValue ? $" · 상대: {GetEnemyName(current.Value)}" : "";
-            _enemyText.text = $"쓰러뜨린 적 {defeatedCount} / {totalCount}{currentText}";
+        private void ShowLives()
+        {
+            if (_playerLifeIcons != null) _playerLifeIcons.SetCount(total: _playerLives, remaining: Mathf.Max(0, _remainingLives));
         }
 
         private RankLook GetLook(EnemyRank rank)
