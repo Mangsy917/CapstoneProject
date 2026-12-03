@@ -42,6 +42,8 @@ public class InputReader : MonoBehaviour
     public bool buttonODDown = false;
 
     public bool uiOpen = false;
+    [Tooltip("끄면 옵션을 여는 키(ESC·Start) 입력을 받지 않음 (의뢰의 전투 중)")]
+    public bool canOpenUI = true;
 
     [Header("재시작 키 (누른 순간 1프레임만 true)")]
     public bool restartDown = false;
@@ -126,7 +128,7 @@ public class InputReader : MonoBehaviour
         bool dDown = attackD != null && attackD.WasPressedThisFrame();
         bool odDown = attackOD != null && attackOD.WasPressedThisFrame();
 
-        bool open = openUI != null && openUI.WasPressedThisFrame();
+        bool open = canOpenUI && openUI != null && openUI.WasPressedThisFrame();
 
         UpdateDirectionState(up, down, left, right);
         UpdateAttackButtonStates(l, h, d, od, lDown, hDown, dDown, odDown, open);

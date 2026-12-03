@@ -10,16 +10,17 @@ using UnityEngine.UI;
 namespace Game.Field
 {
     // 의뢰 씬의 진행 (GameManager에 붙여서 사용, 맵은 연습장 맵을 그대로 씀)
-    // - 거점에서 고른 의뢰(RequestSession)로 스테이지 순서를 만듦 (RequestStagePlan)
+    // - 거점에서 고른 의뢰(RequestSession)로 갈림길 맵(RequestMap)을 만들고, 스테이지의 적은 RequestStagePlan으로 정함
     // - 스테이지: 적이 한 명씩 차례로 나오고, 모두 쓰러뜨리면 클리어
     //   적은 AI 없는 더미(흰 사각형 P_EnemyDummy)이고, 등급별 색과 최대 체력으로만 구분함
-    // - 스테이지 사이: 정비구역. 같은 맵에서 비전투 상태(냉각수 회복 ×3)가 되고, 오른쪽 창에 진행 정보를 보여 줌
-    //   L 버튼이나 '다음 스테이지로' 버튼을 누르면 다음 스테이지로
+    // - 스테이지 사이: 정비구역. 같은 맵에서 비전투 상태(냉각수 회복 ×3)가 됨
+    //   L 버튼이나 '다음 스테이지로' 버튼을 누르면 ESC 메뉴(RequestPauseMenu)의 맵 탭이 열리고, 거기서 고른 칸이 다음 스테이지
+    // - ESC(옵션 여는 키)는 정비구역에서만 받음. 전투 중에는 입력을 받지 않음 (튜토리얼은 언제든 건너뛰기 창)
     // - 마지막 스테이지를 클리어하면 '의뢰 성공', 플레이어 목숨을 모두 잃으면 '의뢰 실패' 글을 띄운 뒤 거점으로 돌아감
     //   체력이 0이 되면 목숨 하나를 잃고 그 자리에서 체력이 가득 참 (결과 화면·보상·내면과의 대결은 아직 없음)
-    // - 플레이어 목숨과 스테이지의 남은 적은 체력바 위 칸(LifeIcons)으로, 의뢰 진행은 ESC 일시정지 창에서 보여 줌
+    // - 플레이어 목숨과 스테이지의 남은 적은 체력바 위 칸(LifeIcons)으로, 의뢰 진행은 ESC 메뉴의 개요·맵 탭에서 보여 줌
     // - 체력은 스테이지 사이에도 그대로 이어짐
-    // - ESC 일시정지 창의 '탈출'(GiveUp): 지금 스테이지에서 의뢰 실패로 처리하고 거점으로 돌아감
+    // - ESC 메뉴의 '탈출'(GiveUp): 지금 스테이지에서 의뢰 실패로 처리하고 거점으로 돌아감
     // - 새로운 게임을 시작한 직후(GameSession.IsTutorialPending)에는 의뢰 대신 튜토리얼 전투(TutorialStage)를 진행함
     public class RequestStage : MonoBehaviour
     {
@@ -66,8 +67,8 @@ namespace Game.Field
         [SerializeField] private LifeIcons _playerLifeIcons;
         [Tooltip("적 체력바 위: 스테이지의 남은 적 (빨간 네모)")]
         [SerializeField] private LifeIcons _enemyLifeIcons;
-        [Tooltip("ESC 일시정지 창: 구역 이름과 스테이지 진행")]
-        [SerializeField] private TMP_Text _progressText;
+        [Tooltip("ESC로 여는 전체 화면 메뉴 (개요·맵 탭)")]
+        [SerializeField] private RequestPauseMenu _pauseMenu;
         [Tooltip("정비구역 창 (평소에는 꺼둠)")]
         [SerializeField] private GameObject _maintenancePanel;
         [SerializeField] private TMP_Text _maintenanceText;
@@ -90,7 +91,10 @@ namespace Game.Field
         // 비워두면 씬에서 찾음
         [SerializeField] private InputReader RS_inputReader;
 
-        private List<StageType> _stageTypes;
+        private RequestMap _map;
+        private RequestMap.Node _currentNode;
+        private RequestMap.Node _nextNode;
+        private readonly List<RequestMap.Node> _visitedNodes = new List<RequestMap.Node>();
         private CharacterHealth _playerHealth;
         private CharacterGauge _playerGauge;
         private bool _isNextRequested;
@@ -98,6 +102,18 @@ namespace Game.Field
         private bool _isFinished;
         private int _currentStageNumber = 1;
         private int _remainingLives;
+
+        public RequestMap Map => _map;
+        /// <summary>지금(또는 방금 클리어한) 스테이지의 칸</summary>
+        public RequestMap.Node CurrentNode => _currentNode;
+        /// <summary>지나온 칸 (지금 칸 포함, 순서대로)</summary>
+        public IReadOnlyList<RequestMap.Node> VisitedNodes => _visitedNodes;
+        /// <summary>정비구역이라 다음 칸을 고를 수 있는지</summary>
+        public bool IsChoosingNext => _isMaintenance;
+        public bool IsTutorial => _tutorialStage != null && _tutorialStage.TS_IsRunning;
+        public int PlayerLives => _playerLives;
+        public int RemainingLives => _remainingLives;
+        public CharacterHealth PlayerHealth => _playerHealth;
 
         void Awake()
         {
@@ -125,15 +141,16 @@ namespace Game.Field
 
             if (GameSession.IsTutorialPending && _tutorialStage != null)
             {
-                if (_progressText != null) _progressText.text = "튜토리얼";
                 if (_playerLifeIcons != null) _playerLifeIcons.gameObject.SetActive(false);
                 if (_enemyLifeIcons != null) _enemyLifeIcons.gameObject.SetActive(false);
                 _tutorialStage.Begin(this, _playerHealth, _playerGauge);
+                SetCanOpenMenu(true);
                 return;
             }
 
+            SetCanOpenMenu(false);
             int stageCount = RequestSession.HasRequest ? RequestSession.StageCount : _testStageCount;
-            _stageTypes = RequestStagePlan.BuildStages(RequestSession.HasRequest && RequestSession.IsMainRequest, stageCount);
+            _map = RequestMap.Build(RequestSession.HasRequest && RequestSession.IsMainRequest, stageCount);
 
             StartCoroutine(RequestRoutine());
         }
@@ -160,10 +177,19 @@ namespace Game.Field
             StartCoroutine(FinishRoutine(isSucceeded: false, stageNumber: _currentStageNumber));
         }
 
-        // 정비구역 > 다음 스테이지로
+        // 정비구역 > 다음 스테이지로: ESC 메뉴의 맵 탭을 열어 다음 칸을 고르게 함
         public void RequestNextStage()
         {
-            if (_isMaintenance) _isNextRequested = true;
+            if (_isMaintenance && _pauseMenu != null) _pauseMenu.OpenMap();
+        }
+
+        // 맵 탭에서 지금 칸과 이어진 칸을 고름
+        public void ChooseNextNode(RequestMap.Node node)
+        {
+            if (!_isMaintenance || _currentNode == null || !_currentNode.NextNodes.Contains(node)) return;
+
+            _nextNode = node;
+            _isNextRequested = true;
         }
 
         private IEnumerator RequestRoutine()
@@ -175,12 +201,14 @@ namespace Game.Field
             _remainingLives = _playerLives;
             ShowLives();
 
-            for (int stageIndex = 0; stageIndex < _stageTypes.Count; stageIndex++)
+            _currentNode = _map.StartNode;
+            while (true)
             {
+                _visitedNodes.Add(_currentNode);
+                int stageIndex = _currentNode.RowIndex;
                 _currentStageNumber = stageIndex + 1;
                 SetPeaceful(false);
-                List<EnemyRank> enemyRanks = RequestStagePlan.BuildEnemies(_stageTypes[stageIndex]);
-                ShowProgress(stageIndex, isCleared: false);
+                List<EnemyRank> enemyRanks = RequestStagePlan.BuildEnemies(_currentNode.StageType);
 
                 for (int enemyIndex = 0; enemyIndex < enemyRanks.Count; enemyIndex++)
                 {
@@ -220,28 +248,30 @@ namespace Game.Field
                     }
                 }
 
-                if (stageIndex == _stageTypes.Count - 1) break;
+                if (_currentNode.NextNodes.Count == 0) break;
 
-                yield return MaintenanceRoutine(stageIndex);
+                yield return MaintenanceRoutine();
+                _currentNode = _nextNode;
             }
 
-            yield return FinishRoutine(isSucceeded: true, stageNumber: _stageTypes.Count);
+            yield return FinishRoutine(isSucceeded: true, stageNumber: _map.NodeRows.Count);
         }
 
-        // 정비구역: 다음 스테이지로를 누를 때까지 비전투 상태
-        private IEnumerator MaintenanceRoutine(int clearedStageIndex)
+        // 정비구역: 맵에서 다음 칸을 고를 때까지 비전투 상태 (ESC 메뉴는 여기서만 열림)
+        private IEnumerator MaintenanceRoutine()
         {
             SetPeaceful(true);
             _isNextRequested = false;
             _isMaintenance = true;
+            SetCanOpenMenu(true);
 
-            ShowProgress(clearedStageIndex, isCleared: true);
             if (_maintenanceText != null) _maintenanceText.text = "정비구역\n\n냉각수 빠르게 회복 중";
             if (_maintenancePanel != null) _maintenancePanel.SetActive(true);
 
             while (!_isNextRequested) yield return null;
 
             _isMaintenance = false;
+            SetCanOpenMenu(false);
             if (_maintenancePanel != null) _maintenancePanel.SetActive(false);
         }
 
@@ -249,6 +279,7 @@ namespace Game.Field
         {
             _isFinished = true;
             _isMaintenance = false;
+            SetCanOpenMenu(false);
             if (_maintenancePanel != null) _maintenancePanel.SetActive(false);
 
             if (_resultText != null)
@@ -300,23 +331,15 @@ namespace Game.Field
             return _playerHealth != null && _playerHealth.CurrentHealth <= 0;
         }
 
+        // 옵션을 여는 키(ESC·Start) 입력을 받을지
+        private void SetCanOpenMenu(bool canOpen)
+        {
+            if (RS_inputReader != null) RS_inputReader.canOpenUI = canOpen;
+        }
+
         private void SetPeaceful(bool isPeaceful)
         {
             if (_playerGauge != null) _playerGauge.IsPeaceful = isPeaceful;
-        }
-
-        // ESC 일시정지 창에 보일 의뢰 진행
-        private void ShowProgress(int stageIndex, bool isCleared)
-        {
-            if (_progressText == null) return;
-
-            string place = RequestSession.HasRequest ? $"{RequestSession.RS_FactionName} · {RequestSession.RS_PlaceName}" : "의뢰 확인용";
-            string stageName = RequestStagePlan.GetStageName(_stageTypes[stageIndex]);
-            string state = isCleared ? $"스테이지 {stageIndex + 1} / {_stageTypes.Count} 클리어 (정비구역)" : $"스테이지 {stageIndex + 1} / {_stageTypes.Count} ({stageName}) 진행 중";
-            int remainingCount = _stageTypes.Count - stageIndex - (isCleared ? 1 : 0);
-            int nextIndex = stageIndex + 1;
-            string nextName = nextIndex < _stageTypes.Count ? RequestStagePlan.GetStageName(_stageTypes[nextIndex]) : "없음 (마지막 스테이지)";
-            _progressText.text = $"{place}\n\n{state}\n남은 스테이지: {remainingCount}\n다음 스테이지: {nextName}";
         }
 
         private void ShowEnemies(int defeatedCount, int totalCount)

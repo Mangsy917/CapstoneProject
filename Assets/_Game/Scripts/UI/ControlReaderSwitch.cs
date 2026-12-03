@@ -37,12 +37,20 @@ public class ControlReaderSwitch : MonoBehaviour
         }
         else if (charC.gameObject.activeSelf && charC.uiOpen)
         {
-            charC.uiOpen = false;
-            settingUI.SetActive(true);
-            charC.gameObject.SetActive(false);
-            UIC.gameObject.SetActive(true);
-            SetGamePaused(true);
+            OpenSettingUI();
         }
+    }
+
+    // 세팅 UI를 열고 게임을 멈춤 (ESC 외에 의뢰 정비구역의 '다음 스테이지로'에서도 부름)
+    public void OpenSettingUI()
+    {
+        if (UIC.gameObject.activeSelf) return;
+
+        charC.uiOpen = false;
+        settingUI.SetActive(true);
+        charC.gameObject.SetActive(false);
+        UIC.gameObject.SetActive(true);
+        SetGamePaused(true);
     }
 
     // 세팅 UI를 닫고 게임으로 돌아감 (ESC 외에 의뢰 일시정지 창의 '계속하기' 등 버튼에서도 부름)

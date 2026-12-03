@@ -204,7 +204,7 @@ namespace Game.UI.Hub
         }
 
         // 기획서 3-1: 처음 5, 3레벨마다 +2 (30레벨에 25)
-        private static int GetMaxPower(int level)
+        public static int GetMaxPower(int level)
         {
             return 5 + 2 * (Mathf.Min(level, 30) / 3);
         }

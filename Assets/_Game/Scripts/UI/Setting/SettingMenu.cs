@@ -35,15 +35,18 @@ public class SettingMenu : MonoBehaviour
         // (지금은 꺼져 있지만 나중에 켜지는 줄도 포함)
         foreach (Transform panel in transform)
         foreach (Button button in GetRowButtons(panel, true))
-        {
-            Button target = button;
-            EventTrigger trigger = target.gameObject.GetComponent<EventTrigger>();
-            if (trigger == null) trigger = target.gameObject.AddComponent<EventTrigger>();
+            ConnectHover(button);
+    }
 
-            EventTrigger.Entry entry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-            entry.callback.AddListener(_ => SelectButton(target));
-            trigger.triggers.Add(entry);
-        }
+    // 마우스를 올리면 그 줄이 선택되도록 연결 (실행 중에 새로 만든 줄은 만든 쪽에서 부름)
+    public void ConnectHover(Button button)
+    {
+        EventTrigger trigger = button.gameObject.GetComponent<EventTrigger>();
+        if (trigger == null) trigger = button.gameObject.AddComponent<EventTrigger>();
+
+        EventTrigger.Entry entry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+        entry.callback.AddListener(_ => SelectButton(button));
+        trigger.triggers.Add(entry);
     }
 
     void OnEnable()

@@ -11,7 +11,7 @@ namespace Game.Field
     // - 단계별 과제: 이동 → 가드 → 기본기 → 필살기 → 게이지(OD) → 마지막 전투
     //   과제 동안 상대(기본 몹 더미)는 체력이 자동으로 회복되어 쓰러지지 않음
     // - 마지막 전투: 상대 체력이 줄어드는 일반 방식으로 바꾸고, 쓰러뜨리면 튜토리얼 완료
-    // - 끝나거나 일시정지 창에서 건너뛰면 거점으로 감
+    // - 끝나거나 ESC로 뜨는 건너뛰기 창에서 '예'를 고르면 거점으로 감
     public class TutorialStage : MonoBehaviour
     {
         [Header("화면")]
@@ -26,8 +26,7 @@ namespace Game.Field
         [Tooltip("가운데에 크게 띄울 글 (RequestStage의 결과 글과 같은 것)")]
         [SerializeField] private TMP_Text TS_resultText;
 
-        [Header("일시정지 창의 '탈출'을 '건너뛰기'로 바꿀 글자")]
-        [SerializeField] private TMP_Text _giveUpButtonText;
+        [Header("ESC 창의 '탈출' 확인 글을 '건너뛰기'로 바꿈")]
         [SerializeField] private TMP_Text _giveUpMessageText;
 
         [Header("진행")]
@@ -79,8 +78,7 @@ namespace Game.Field
             if (_playerCommand != null) _playerCommand.OnCommandTriggered += RememberCommand;
             CharacterHitReaction.TargetHit += CheckHit;
 
-            if (_giveUpButtonText != null) _giveUpButtonText.text = "튜토리얼 건너뛰기";
-            if (_giveUpMessageText != null) _giveUpMessageText.text = "튜토리얼을 건너뛰시겠습니까?\n<size=70%>바로 거점으로 이동합니다</size>";
+            if (_giveUpMessageText != null) _giveUpMessageText.text = "튜토리얼을 건너뛰시겠습니까?\n<size=60%>튜토리얼은 언제든지 도감 → 튜토리얼에서 다시 할 수 있습니다</size>";
 
             TS_IsRunning = true;
             StartCoroutine(TutorialRoutine());
@@ -240,6 +238,7 @@ namespace Game.Field
             }
 
             GameSession.FinishTutorial();
+            if (TS_inputReader != null) TS_inputReader.canOpenUI = false;
             yield return new WaitForSecondsRealtime(_finishTime);
 
             TS_IsRunning = false;
