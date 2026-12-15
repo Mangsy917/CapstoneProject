@@ -15,7 +15,7 @@ namespace Game.Common
         public static int LengthIndex { get; private set; }
         public static int StageCount { get; private set; }
 
-        // 기본 몹, 중간보스, 최종보스 이름 (EnemyRank 순서)
+        // 일반, 엘리트, 보스 이름 (EnemyRank 순서)
         public static string[] EnemyNames { get; private set; } = new string[0];
 
         public static bool HasRequest { get; private set; }

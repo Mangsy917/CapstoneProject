@@ -340,8 +340,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 30
-  m_fontSizeBase: 30
+  m_fontSize: 26
+  m_fontSizeBase: 26
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 0
@@ -26298,7 +26298,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 180, y: 100}
+  m_SizeDelta: {x: 150, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &960318907
 MonoBehaviour:
@@ -36970,6 +36970,7 @@ GameObject:
   - component: {fileID: 1389828405}
   - component: {fileID: 1389828406}
   - component: {fileID: 1389828407}
+  - component: {fileID: 1389828408}
   m_Layer: 0
   m_Name: Test_Ryu
   m_TagString: Player
@@ -37519,6 +37520,18 @@ MonoBehaviour:
   _overclockRefillFrames: 30
   _coolantMode: 0
   _overclockMode: 1
+--- !u!114 &1389828408
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1389828391}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e6ab2c2a9c6e6b242987770da6f8759a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Character.PlayerLevelStats
 --- !u!1 &1391669988
 GameObject:
   m_ObjectHideFlags: 0
@@ -48907,13 +48920,16 @@ MonoBehaviour:
   _lineParent: {fileID: 790490271}
   _nodeTemplate: {fileID: 960318907}
   _mapCenter: {x: 0, y: 40}
-  _mapWidth: 1400
+  _mapWidth: 1600
   _nodeSpacing: 190
   _lineThickness: 6
   RPM_normalColor: {r: 0.85, g: 0.85, b: 0.85, a: 1}
   _midBossColor: {r: 1, g: 0.55, b: 0.15, a: 1}
   _bossColor: {r: 0.9, g: 0.15, b: 0.15, a: 1}
+  _supplyColor: {r: 0.35, g: 0.8, b: 0.45, a: 1}
+  _targetColor: {r: 1, g: 0.4, b: 0.6, a: 1}
   _visitedColor: {r: 0.3, g: 0.3, b: 0.3, a: 1}
+  _unreachableColor: {r: 0.12, g: 0.14, b: 0.16, a: 1}
   _unreachableAlpha: 0.45
   _lineColor: {r: 1, g: 1, b: 1, a: 0.25}
   _pathLineColor: {r: 0.12, g: 0.55, b: 0.52, a: 1}
@@ -54879,15 +54895,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.Field.RequestStage
   RS_enemyPrefab: {fileID: 6121944076411095799, guid: 0f523a9d0270feb46ba79efe80953aa0, type: 3}
   _rankLooks:
-  - _rankName: "\uAE30\uBCF8 \uBAB9"
+  - _rankName: "\uC77C\uBC18"
     _tintColor: {r: 1, g: 1, b: 1, a: 1}
     RS_maxHealth: 7000
-  - _rankName: "\uC911\uAC04\uBCF4\uC2A4"
+  - _rankName: "\uC5D8\uB9AC\uD2B8"
     _tintColor: {r: 1, g: 0.6, b: 0.15, a: 1}
     RS_maxHealth: 10000
-  - _rankName: "\uCD5C\uC885\uBCF4\uC2A4"
+  - _rankName: "\uBCF4\uC2A4"
     _tintColor: {r: 1, g: 0.25, b: 0.25, a: 1}
     RS_maxHealth: 13000
+  - _rankName: "\uB124\uC784\uB4DC"
+    _tintColor: {r: 0.9, g: 0.35, b: 0.6, a: 1}
+    RS_maxHealth: 12000
   _spawnDistance: 3
   _spawnHalfWidth: 4.5
   _nextEnemyDelay: 1.2

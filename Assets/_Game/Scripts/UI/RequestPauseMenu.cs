@@ -53,9 +53,13 @@ namespace Game.UI
         [SerializeField] private Color RPM_normalColor = new Color(0.85f, 0.85f, 0.85f);
         [SerializeField] private Color _midBossColor = new Color(1f, 0.55f, 0.15f);
         [SerializeField] private Color _bossColor = new Color(0.9f, 0.15f, 0.15f);
+        [SerializeField] private Color _supplyColor = new Color(0.35f, 0.8f, 0.45f);
+        [SerializeField] private Color _targetColor = new Color(1f, 0.4f, 0.6f);
         [Tooltip("지나온 칸")]
         [SerializeField] private Color _visitedColor = new Color(0.3f, 0.3f, 0.3f);
-        [Tooltip("지금은 갈 수 없는 칸의 투명도")]
+        [Tooltip("지금은 갈 수 없는 칸에 섞을 어두운 색 (뒤의 선이 비치지 않도록 투명하게 하지 않음)")]
+        [SerializeField] private Color _unreachableColor = new Color(0.12f, 0.14f, 0.16f);
+        [Tooltip("지금은 갈 수 없는 칸에 남길 원래 색의 비율")]
         [Range(0f, 1f)]
         [SerializeField] private float _unreachableAlpha = 0.45f;
         [SerializeField] private Color _lineColor = new Color(1f, 1f, 1f, 0.25f);
@@ -127,8 +131,9 @@ namespace Game.UI
         {
             var health = RPM_requestStage.PlayerHealth;
             string healthText = health != null ? $"체력 {health.CurrentHealth:N0} / {health.MaxHealth:N0}" : "체력 -";
-            int stageCount = RPM_requestStage.Map != null ? RPM_requestStage.Map.NodeRows.Count : 0;
-            int clearedCount = RPM_requestStage.CurrentNode != null ? RPM_requestStage.CurrentNode.RowIndex + 1 : 0;
+            // 보급과 의뢰 타겟 칸은 스테이지 수에 넣지 않음
+            int stageCount = RPM_requestStage.Map != null ? RPM_requestStage.Map.BattleRowCount : 0;
+            int clearedCount = RPM_requestStage.CurrentNode != null ? Mathf.Min(stageCount, RPM_requestStage.CurrentNode.RowIndex + 1) : 0;
             string place = RequestSession.HasRequest ? $"{RequestSession.RS_FactionName} · {RequestSession.RS_PlaceName}" : "의뢰 확인용";
 
             return "<size=120%><color=#2FF2D9>플레이어</color></size>\n" +
@@ -216,12 +221,12 @@ namespace Game.UI
 
             RequestMap.Node currentNode = RPM_requestStage.CurrentNode;
             bool isCurrent = node == currentNode;
-            bool canChoose = RPM_requestStage.IsChoosingNext && currentNode != null && currentNode.NextNodes.Contains(node);
+            bool canChoose = RPM_requestStage.CanChooseNode(node);
             button.interactable = canChoose;
 
             Color color = GetStageColor(node.StageType);
             if (IsVisited(node, visitedNodes) && !isCurrent) color = _visitedColor;
-            else if (!isCurrent && !canChoose) color.a = _unreachableAlpha;
+            else if (!isCurrent && !canChoose) color = Color.Lerp(_unreachableColor, color, _unreachableAlpha);
             button.transform.Find("IMG_Node").GetComponent<Image>().color = color;
 
             string stageName = RequestStagePlan.GetStageName(node.StageType);
@@ -246,6 +251,8 @@ namespace Game.UI
             {
                 case StageType.MidBoss: return _midBossColor;
                 case StageType.Boss: return _bossColor;
+                case StageType.Supply: return _supplyColor;
+                case StageType.Target: return _targetColor;
                 default: return RPM_normalColor;
             }
         }

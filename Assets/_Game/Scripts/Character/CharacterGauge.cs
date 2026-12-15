@@ -37,10 +37,10 @@ namespace Game.Character
         [SerializeField] private float _baseCoolant = 4000f;
         [Tooltip("시작 오버클럭 최대치. 1칸 = 100")]
         [SerializeField] private float _baseOverclock = 300f;
-        [Tooltip("냉각수에 투자한 스탯 수 (1개당 +0.2칸). 튜닝 화면이 생기기 전 확인용")]
+        [Tooltip("냉각수에 투자한 스탯 수 (1개당 +0.2칸). 플레이어는 PlayerLevelStats가 레벨에 맞춰 바꿈")]
         [Range(0, StatLimit)]
         [SerializeField] private int _coolantStatCount;
-        [Tooltip("오버클럭에 투자한 스탯 수 (1개당 +20%). 튜닝 화면이 생기기 전 확인용")]
+        [Tooltip("오버클럭에 투자한 스탯 수 (1개당 +20%). 플레이어는 PlayerLevelStats가 레벨에 맞춰 바꿈")]
         [Range(0, StatLimit)]
         [SerializeField] private int _overclockStatCount;
 
@@ -147,7 +147,25 @@ namespace Game.Character
             ResetOverclock();
         }
 
-        /// <summary>D 기술을 쓸 때 냉각수를 소모함. 모자라도 쓸 수 있고 0이 되면 과부하, 과부하 중에는 소모하지 않음</summary>
+        /// <summary>투자한 스탯 수를 바꿈. 지금 게이지는 같은 비율을 유지함</summary>
+        public void SetStatCounts(int coolantCount, int overclockCount)
+        {
+            float coolantRatio = Coolant / MaxCoolant;
+            float overclockRatio = Overclock / MaxOverclock;
+            _coolantStatCount = Mathf.Clamp(coolantCount, 0, StatLimit);
+            _overclockStatCount = Mathf.Clamp(overclockCount, 0, StatLimit);
+            Coolant = MaxCoolant * coolantRatio;
+            Overclock = MaxOverclock * overclockRatio;
+        }
+
+        /// <summary>D 기술을 쓸 만큼 냉각수가 있는지. 모자라거나 과부하 중이면 기술이 나가지 않음</summary>
+        public bool CheckCoolant(AttackGaugeType type)
+        {
+            float cost = _gaugeData.GetCoolantCost(type);
+            return cost <= 0f || (!IsOverloaded && Coolant >= cost);
+        }
+
+        /// <summary>D 기술을 쓸 때 냉각수를 소모함 (CheckCoolant로 먼저 확인). 0이 되면 과부하</summary>
         public void PayCoolant(AttackGaugeType type)
         {
             float cost = _gaugeData.GetCoolantCost(type);

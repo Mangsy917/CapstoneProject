@@ -33457,6 +33457,7 @@ GameObject:
   - component: {fileID: 1389828405}
   - component: {fileID: 1389828406}
   - component: {fileID: 1389828407}
+  - component: {fileID: 1389828408}
   m_Layer: 0
   m_Name: Test_Ryu
   m_TagString: Player
@@ -34006,6 +34007,18 @@ MonoBehaviour:
   _overclockRefillFrames: 30
   _coolantMode: 0
   _overclockMode: 1
+--- !u!114 &1389828408
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1389828391}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e6ab2c2a9c6e6b242987770da6f8759a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Character.PlayerLevelStats
 --- !u!1 &1391669988
 GameObject:
   m_ObjectHideFlags: 0
@@ -45152,6 +45165,7 @@ MonoBehaviour:
   buttonDDown: 0
   buttonODDown: 0
   uiOpen: 0
+  canOpenUI: 1
   restartDown: 0
 --- !u!1 &1904685830
 GameObject:
@@ -49591,12 +49605,6 @@ MonoBehaviour:
   _flashMaterial: {fileID: 2100000, guid: 0ef58827837d52941a0e7895f1919212, type: 2}
   _flashFrames: 3
   _knockOutFlashFrames: 6
-  _normalShakeDistance: 0.03
-  _counterShakeDistance: 0.06
-  _punishCounterShakeDistance: 0.1
-  _screenShakeTime: 0.15
-  _knockOutShakeDistance: 0.2
-  _knockOutShakeTime: 0.5
 --- !u!1 &2092465985
 GameObject:
   m_ObjectHideFlags: 0

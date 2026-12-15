@@ -124,6 +124,15 @@ namespace Game.Character
             ApplySetting(mode, 100f);
         }
 
+        /// <summary>최대 체력만 바꿈. 시작 체력과 지금 체력은 같은 비율을 유지함 (레벨 스탯)</summary>
+        public void ChangeMaxHealth(int maxHealth)
+        {
+            float rate = (float)Mathf.Max(1, maxHealth) / _maxHealth;
+            _maxHealth = Mathf.Max(1, maxHealth);
+            StartHealth = Mathf.Clamp(Mathf.RoundToInt(StartHealth * rate), 1, _maxHealth);
+            CurrentHealth = Mathf.Min(Mathf.RoundToInt(CurrentHealth * rate), StartHealth);
+        }
+
         /// <summary>attacker: 데미지를 준 공격 (피격 경직이 없는 캐릭터는 그 공격이 끝날 때 데미지가 확정됨)</summary>
         public void TakeDamage(int damage, CharacterAttack attacker = null)
         {

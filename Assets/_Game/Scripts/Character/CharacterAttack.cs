@@ -299,8 +299,8 @@ namespace Game.Character
         {
             if (command.attack == null || _attackStartedFrame == Time.frameCount) return;
 
-            // 오버클럭이 모자라면 OD 기술은 나가지 않고 게이지 UI가 깜빡임
-            if (!CanPayOverdrive(button)) return;
+            // 냉각수가 모자라면 D 기술이, 오버클럭이 모자라면 OD 기술이 나가지 않음 (오버클럭은 게이지 UI가 깜빡임)
+            if (!CanPayGauge(command, button)) return;
 
             if (!HitStop.IsStoppedNow(this) && CanStartCommand(command))
             {
@@ -347,9 +347,11 @@ namespace Game.Character
             return isTargetCombo ? CurrentAttack.TargetComboAttack : command.attack;
         }
 
-        private bool CanPayOverdrive(CharacterCommand.AttackButtonType button)
+        private bool CanPayGauge(CharacterCommand.CommandData command, CharacterCommand.AttackButtonType button)
         {
-            return button != CharacterCommand.AttackButtonType.OD || _characterGauge == null || _characterGauge.CheckOverdrive();
+            if (_characterGauge == null) return true;
+            if (button == CharacterCommand.AttackButtonType.OD) return _characterGauge.CheckOverdrive();
+            return _characterGauge.CheckCoolant(GetGaugeType(button, command.isSpecial));
         }
 
         // 게이지를 소모하고 커맨드의 공격을 시작함
@@ -435,7 +437,7 @@ namespace Game.Character
             if (CanStartCommand(command))
             {
                 _bufferedCommand = null;
-                if (CanPayOverdrive(_bufferedButton)) StartCommandAttack(command, _bufferedButton);
+                if (CanPayGauge(command, _bufferedButton)) StartCommandAttack(command, _bufferedButton);
                 return;
             }
 

@@ -16,10 +16,10 @@ MonoBehaviour:
   _factions:
   - _factionName: "\uB3C4\uBBF8\uB2C8\uC624"
     _placeInfos:
-    - _placeName: "\uBCA8\uBCB3 \uD074\uB7FD"
+    - _placeName: "\uB3C4\uBBF8\uB2C8\uC624 (\uD074\uB7FD)"
       _requestContent: 
       _photo: {fileID: 0}
-    - _placeName: "\uBE44\uC559\uD0A4 \uC0AC\uBB34\uC2E4"
+    - _placeName: "\uB3C4\uBBF8\uB2C8\uC624 (\uC0AC\uBB34\uC2E4)"
       _requestContent: 
       _photo: {fileID: 0}
     RT_enemyNames:
@@ -28,10 +28,10 @@ MonoBehaviour:
     - "\uC5B8\uB354\uBCF4\uC2A4"
   - _factionName: "\uD558\uCE74\uC774\uAD6C\uBBF8"
     _placeInfos:
-    - _placeName: "\uCCA0\uB9C8 \uC544\uC9C0\uD2B8"
+    - _placeName: "\uD558\uCE74\uC774\uAD6C\uBBF8 (\uC544\uC9C0\uD2B8)"
       _requestContent: 
       _photo: {fileID: 0}
-    - _placeName: "\uBD89\uC740 \uD611\uACE1 \uD669\uBB34\uC9C0"
+    - _placeName: "\uD558\uCE74\uC774\uAD6C\uBBF8 (\uD669\uBB34\uC9C0)"
       _requestContent: 
       _photo: {fileID: 0}
     RT_enemyNames:
@@ -40,10 +40,11 @@ MonoBehaviour:
     - "\uD589\uB3D9\uB300\uC7A5"
   - _factionName: "\uB808\uC9C0\uC2A4\uD0D5\uC2A4"
     _placeInfos:
-    - _placeName: "13\uBC88 \uC9C0\uD558 \uC218\uB85C"
+    - _placeName: "\uB808\uC9C0\uC2A4\uD0D5\uC2A4 (\uC9C0\uD558 \uC218\uB85C)"
       _requestContent: 
       _photo: {fileID: 0}
-    - _placeName: "\uC9C0\uD558\uCCA0\uC5ED\xB7\uD3D0\uAC00(\uBBF8\uC815)"
+    - _placeName: "\uB808\uC9C0\uC2A4\uD0D5\uC2A4 (\uC9C0\uD558\uCCA0\uC5ED\xB7\uD3D0\uAC00
+        \uBBF8\uC815)"
       _requestContent: 
       _photo: {fileID: 0}
     RT_enemyNames:
@@ -54,13 +55,13 @@ MonoBehaviour:
   _mainFaction: "\uBBF8\uC815"
   _mainLength: "2\uC2A4\uD14C\uC774\uC9C0 (\uC77C\uBC18 \u2192 \uBCF4\uC2A4)"
   _mainPlace:
-    _placeName: "\uBA54\uC778 \uC758\uB8B0 \uAD6C\uC5ED (\uBBF8\uC815)"
-    _requestContent: 
+    _placeName: "\uBA54\uC778 \uC758\uB8B0"
+    _requestContent: "\uC2A4\uD1A0\uB9AC \uC758\uB8B0 (\uBBF8\uAD6C\uD604)"
     _photo: {fileID: 0}
   _mainEnemyNames:
-  - "\uAE30\uBCF8 \uBAB9"
-  - "\uC911\uAC04\uBCF4\uC2A4"
-  - "\uCD5C\uC885\uBCF4\uC2A4"
+  - "\uC77C\uBC18"
+  - "\uC5D8\uB9AC\uD2B8"
+  - "\uBCF4\uC2A4"
   _lengthRatios:
   - _minLevel: 1
     _shortRatio: 1

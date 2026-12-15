@@ -11,12 +11,14 @@ namespace Game.Field
 {
     // 의뢰 씬의 진행 (GameManager에 붙여서 사용, 맵은 연습장 맵을 그대로 씀)
     // - 거점에서 고른 의뢰(RequestSession)로 갈림길 맵(RequestMap)을 만들고, 스테이지의 적은 RequestStagePlan으로 정함
+    // - 일반 의뢰는 바로 전투하지 않고 맵에서 첫 줄의 칸을 고름 (메인 의뢰는 바로 일반 스테이지)
     // - 스테이지: 적이 한 명씩 차례로 나오고, 모두 쓰러뜨리면 클리어
     //   적은 AI 없는 더미(흰 사각형 P_EnemyDummy)이고, 등급별 색과 최대 체력으로만 구분함
     // - 스테이지 사이: 정비구역. 같은 맵에서 비전투 상태(냉각수 회복 ×3)가 됨
     //   L 버튼이나 '다음 스테이지로' 버튼을 누르면 ESC 메뉴(RequestPauseMenu)의 맵 탭이 열리고, 거기서 고른 칸이 다음 스테이지
     // - ESC(옵션 여는 키)는 정비구역에서만 받음. 전투 중에는 입력을 받지 않음 (튜토리얼은 언제든 건너뛰기 창)
-    // - 마지막 스테이지를 클리어하면 '의뢰 성공', 플레이어 목숨을 모두 잃으면 '의뢰 실패' 글을 띄운 뒤 거점으로 돌아감
+    // - 보급 칸은 전투 없이 정비구역으로 지나감 (임시 상점은 아직 없음)
+    // - 마지막 칸(의뢰 타겟, 메인 의뢰는 보스)을 클리어하면 '의뢰 성공', 플레이어 목숨을 모두 잃으면 '의뢰 실패' 글을 띄운 뒤 거점으로 돌아감
     //   체력이 0이 되면 목숨 하나를 잃고 그 자리에서 체력이 가득 참 (결과 화면·보상·내면과의 대결은 아직 없음)
     // - 플레이어 목숨과 스테이지의 남은 적은 체력바 위 칸(LifeIcons)으로, 의뢰 진행은 ESC 메뉴의 개요·맵 탭에서 보여 줌
     // - 체력은 스테이지 사이에도 그대로 이어짐
@@ -32,7 +34,7 @@ namespace Game.Field
             [SerializeField] private string _rankName;
             [Tooltip("흰 사각형 더미에 곱할 색")]
             [SerializeField] private Color _tintColor = Color.white;
-            [Tooltip("최대 체력 (기획서: 기본 몹 7,000 / 중간보스 10,000 / 최종보스 13,000)")]
+            [Tooltip("최대 체력 (일반 7,000 / 엘리트 10,000 / 보스 13,000 / 네임드 12,000은 임시 값)")]
             [Min(1)]
             [SerializeField] private int RS_maxHealth = 7000;
 
@@ -44,7 +46,7 @@ namespace Game.Field
         [Header("적")]
         [Tooltip("적으로 쓸 더미 프리팹 (흰 사각형)")]
         [SerializeField] private GameObject RS_enemyPrefab;
-        [Tooltip("기본 몹, 중간보스, 최종보스 순서")]
+        [Tooltip("일반, 엘리트, 보스, 네임드 순서 (EnemyRank)")]
         [SerializeField] private RankLook[] _rankLooks;
         [Tooltip("새 적이 나타날 때 플레이어와의 거리")]
         [SerializeField] private float _spawnDistance = 3f;
@@ -108,8 +110,13 @@ namespace Game.Field
         public RequestMap.Node CurrentNode => _currentNode;
         /// <summary>지나온 칸 (지금 칸 포함, 순서대로)</summary>
         public IReadOnlyList<RequestMap.Node> VisitedNodes => _visitedNodes;
-        /// <summary>정비구역이라 다음 칸을 고를 수 있는지</summary>
-        public bool IsChoosingNext => _isMaintenance;
+        /// <summary>지금 맵에서 고를 수 있는 칸인지 (시작할 때는 첫 줄, 정비구역에서는 지금 칸과 이어진 칸)</summary>
+        public bool CanChooseNode(RequestMap.Node node)
+        {
+            if (!_isMaintenance) return false;
+            return _currentNode == null ? node.RowIndex == 0 : _currentNode.NextNodes.Contains(node);
+        }
+
         public bool IsTutorial => _tutorialStage != null && _tutorialStage.TS_IsRunning;
         public int PlayerLives => _playerLives;
         public int RemainingLives => _remainingLives;
@@ -183,10 +190,10 @@ namespace Game.Field
             if (_isMaintenance && _pauseMenu != null) _pauseMenu.OpenMap();
         }
 
-        // 맵 탭에서 지금 칸과 이어진 칸을 고름
+        // 맵 탭에서 갈 수 있는 칸을 고름
         public void ChooseNextNode(RequestMap.Node node)
         {
-            if (!_isMaintenance || _currentNode == null || !_currentNode.NextNodes.Contains(node)) return;
+            if (!CanChooseNode(node)) return;
 
             _nextNode = node;
             _isNextRequested = true;
@@ -201,14 +208,19 @@ namespace Game.Field
             _remainingLives = _playerLives;
             ShowLives();
 
-            _currentNode = _map.StartNode;
+            bool isMainRequest = RequestSession.HasRequest && RequestSession.IsMainRequest;
+            if (isMainRequest) _nextNode = _map.NodeRows[0][0];
+            else yield return ChooseNodeRoutine("의뢰 시작\n\n맵에서 첫 칸을 고르세요", isMapOpened: true);
+            _currentNode = _nextNode;
+
             while (true)
             {
                 _visitedNodes.Add(_currentNode);
                 int stageIndex = _currentNode.RowIndex;
                 _currentStageNumber = stageIndex + 1;
                 SetPeaceful(false);
-                List<EnemyRank> enemyRanks = RequestStagePlan.BuildEnemies(_currentNode.StageType);
+                List<EnemyRank> enemyRanks = RequestStagePlan.BuildEnemies(_currentNode.StageType, isMainRequest);
+                if (enemyRanks.Count == 0) ShowEnemies(defeatedCount: 0, totalCount: 0);
 
                 for (int enemyIndex = 0; enemyIndex < enemyRanks.Count; enemyIndex++)
                 {
@@ -250,7 +262,10 @@ namespace Game.Field
 
                 if (_currentNode.NextNodes.Count == 0) break;
 
-                yield return MaintenanceRoutine();
+                string maintenanceMessage = _currentNode.StageType == StageType.Supply
+                    ? "보급\n\n임시 상점 준비 중"
+                    : "정비구역\n\n냉각수 빠르게 회복 중";
+                yield return ChooseNodeRoutine(maintenanceMessage, isMapOpened: false);
                 _currentNode = _nextNode;
             }
 
@@ -258,16 +273,17 @@ namespace Game.Field
         }
 
         // 정비구역: 맵에서 다음 칸을 고를 때까지 비전투 상태 (ESC 메뉴는 여기서만 열림)
-        private IEnumerator MaintenanceRoutine()
+        private IEnumerator ChooseNodeRoutine(string message, bool isMapOpened)
         {
             SetPeaceful(true);
             _isNextRequested = false;
             _isMaintenance = true;
             SetCanOpenMenu(true);
 
-            if (_maintenanceText != null) _maintenanceText.text = "정비구역\n\n냉각수 빠르게 회복 중";
+            if (_maintenanceText != null) _maintenanceText.text = message;
             if (_maintenancePanel != null) _maintenancePanel.SetActive(true);
 
+            if (isMapOpened) RequestNextStage();
             while (!_isNextRequested) yield return null;
 
             _isMaintenance = false;
