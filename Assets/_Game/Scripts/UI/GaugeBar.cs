@@ -7,6 +7,7 @@ using UnityEngine.UI;
 namespace Game.UI
 {
     // 칸으로 나뉜 게이지 바 (체력바 아래의 냉각수 / 가드 게이지, 화면 아래의 오버클럭)
+    // - 칸 크기는 항상 같고, 최대치가 늘면 칸이 더해져 바가 가로로 길어짐 (늘어나는 방향은 RectTransform의 Pivot 반대쪽)
     // - 최대치에 맞춰 칸을 만들고, 남은 양만큼 채움 (4.2칸처럼 딱 떨어지지 않으면 마지막 칸이 좁음)
     // - 줄어든 만큼은 잠깐 밝은 막대로 남았다가 사라짐
     // - 과부하: 채운 칸이 회색이 되고 바탕이 붉게 깜빡이며 글자를 보여줌
@@ -36,6 +37,9 @@ namespace Game.UI
         [SerializeField] private string GB_targetTag = "Player";
         [Tooltip("체크하면 왼쪽 끝부터 채움 (끄면 오른쪽 끝부터, 왼쪽 체력바와 같은 방향)")]
         [SerializeField] private bool _isFilledFromLeft;
+        [Tooltip("칸 하나의 가로 크기 (픽셀, 간격 포함). 최대치가 늘어도 바뀌지 않음")]
+        [Min(1f)]
+        [SerializeField] private float _cellWidth = 76f;
         [Tooltip("칸 사이 간격 (픽셀)")]
         [SerializeField] private float _cellGap = 5f;
 
@@ -116,6 +120,7 @@ namespace Game.UI
 
             _builtMaximum = maximum;
             _lossAmount = amount;
+            ((RectTransform)transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, _cellWidth * maximum / CellSize);
             for (float start = 0f; start < maximum - 0.01f; start += CellSize)
             {
                 _cells.Add(CreateCell(start, Mathf.Min(CellSize, maximum - start), maximum));

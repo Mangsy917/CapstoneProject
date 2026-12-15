@@ -50908,7 +50908,7 @@ MonoBehaviour:
   _noticeTime: 1.5
   _unpinPopup: {fileID: 868520055}
   _requestSceneName: Request
-  _startFailedIndex: 1
+  _startFailedIndex: -1
 --- !u!1 &1933957552
 GameObject:
   m_ObjectHideFlags: 0
